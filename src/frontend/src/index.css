@@ -1,0 +1,385 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* ─── Default / Dark theme (purple-tinted dark) ─── */
+  :root,
+  :root[data-theme="dark"] {
+    --font-display: "Bricolage Grotesque";
+    --font-body: "DM Sans";
+    --font-mono: "Geist Mono";
+    --radius: 0.75rem;
+
+    --background: 0.14 0.018 15;
+    --foreground: 0.94 0.012 15;
+    --card: 0.18 0.022 15;
+    --card-foreground: 0.94 0.012 15;
+    --popover: 0.2 0.025 15;
+    --popover-foreground: 0.92 0.01 15;
+
+    --primary: 0.65 0.26 305;
+    --primary-foreground: 0.14 0.018 305;
+
+    --secondary: 0.22 0.03 15;
+    --secondary-foreground: 0.88 0.015 15;
+    --muted: 0.25 0.02 15;
+    --muted-foreground: 0.58 0.01 15;
+
+    --accent: 0.72 0.21 60;
+    --accent-foreground: 0.14 0.018 60;
+
+    --destructive: 0.55 0.22 25;
+    --destructive-foreground: 0.94 0.012 25;
+
+    --border: 0.3 0.025 15;
+    --input: 0.3 0.025 15;
+    --ring: 0.72 0.21 60;
+
+    --chart-1: 0.7 0.25 310;
+    --chart-2: 0.65 0.26 200;
+    --chart-3: 0.72 0.21 60;
+    --chart-4: 0.55 0.24 40;
+    --chart-5: 0.68 0.24 145;
+
+    --sidebar: 0.18 0.02 15;
+    --sidebar-foreground: 0.92 0.01 15;
+    --sidebar-primary: 0.72 0.21 60;
+    --sidebar-primary-foreground: 0.18 0.02 15;
+    --sidebar-accent: 0.25 0.03 305;
+    --sidebar-accent-foreground: 0.88 0.015 305;
+    --sidebar-border: 0.28 0.025 15;
+    --sidebar-ring: 0.72 0.21 60;
+  }
+
+  /* ─── Light theme ─── */
+  :root[data-theme="light"] {
+    --background: 0.98 0.005 258;
+    --foreground: 0.15 0.02 258;
+    --card: 1 0 0;
+    --card-foreground: 0.15 0.02 258;
+    --popover: 1 0 0;
+    --popover-foreground: 0.15 0.02 258;
+
+    --primary: 0.55 0.24 305;
+    --primary-foreground: 0.98 0.005 305;
+
+    --secondary: 0.93 0.01 258;
+    --secondary-foreground: 0.25 0.03 258;
+    --muted: 0.94 0.008 258;
+    --muted-foreground: 0.48 0.015 258;
+
+    --accent: 0.62 0.2 60;
+    --accent-foreground: 0.98 0.005 60;
+
+    --destructive: 0.52 0.22 25;
+    --destructive-foreground: 0.98 0.005 25;
+
+    --border: 0.88 0.012 258;
+    --input: 0.88 0.012 258;
+    --ring: 0.55 0.24 305;
+
+    --chart-1: 0.6 0.22 310;
+    --chart-2: 0.55 0.22 200;
+    --chart-3: 0.62 0.18 60;
+    --chart-4: 0.5 0.2 40;
+    --chart-5: 0.58 0.2 145;
+
+    --sidebar: 0.96 0.008 258;
+    --sidebar-foreground: 0.2 0.02 258;
+    --sidebar-primary: 0.55 0.24 305;
+    --sidebar-primary-foreground: 0.98 0.005 305;
+    --sidebar-accent: 0.9 0.015 305;
+    --sidebar-accent-foreground: 0.3 0.04 305;
+    --sidebar-border: 0.88 0.012 258;
+    --sidebar-ring: 0.55 0.24 305;
+  }
+
+  /* ─── Blue theme ─── */
+  :root[data-theme="blue"] {
+    --background: 0.12 0.025 240;
+    --foreground: 0.93 0.01 240;
+    --card: 0.17 0.032 240;
+    --card-foreground: 0.93 0.01 240;
+    --popover: 0.19 0.036 240;
+    --popover-foreground: 0.9 0.01 240;
+
+    --primary: 0.62 0.22 240;
+    --primary-foreground: 0.12 0.025 240;
+
+    --secondary: 0.2 0.04 240;
+    --secondary-foreground: 0.88 0.012 240;
+    --muted: 0.22 0.03 240;
+    --muted-foreground: 0.56 0.012 240;
+
+    --accent: 0.7 0.18 200;
+    --accent-foreground: 0.12 0.025 200;
+
+    --destructive: 0.55 0.22 25;
+    --destructive-foreground: 0.94 0.012 25;
+
+    --border: 0.28 0.035 240;
+    --input: 0.28 0.035 240;
+    --ring: 0.7 0.18 200;
+
+    --chart-1: 0.65 0.22 240;
+    --chart-2: 0.6 0.2 200;
+    --chart-3: 0.7 0.18 180;
+    --chart-4: 0.55 0.22 260;
+    --chart-5: 0.62 0.2 220;
+
+    --sidebar: 0.16 0.03 240;
+    --sidebar-foreground: 0.9 0.01 240;
+    --sidebar-primary: 0.7 0.18 200;
+    --sidebar-primary-foreground: 0.16 0.03 200;
+    --sidebar-accent: 0.22 0.04 240;
+    --sidebar-accent-foreground: 0.88 0.012 240;
+    --sidebar-border: 0.26 0.032 240;
+    --sidebar-ring: 0.7 0.18 200;
+  }
+
+  /* ─── Reddish theme ─── */
+  :root[data-theme="reddish"] {
+    --background: 0.13 0.022 20;
+    --foreground: 0.94 0.01 20;
+    --card: 0.17 0.028 20;
+    --card-foreground: 0.94 0.01 20;
+    --popover: 0.19 0.03 20;
+    --popover-foreground: 0.92 0.01 20;
+
+    --primary: 0.62 0.24 25;
+    --primary-foreground: 0.13 0.022 25;
+
+    --secondary: 0.21 0.03 20;
+    --secondary-foreground: 0.88 0.012 20;
+    --muted: 0.24 0.022 20;
+    --muted-foreground: 0.56 0.01 20;
+
+    --accent: 0.72 0.2 50;
+    --accent-foreground: 0.13 0.022 50;
+
+    --destructive: 0.52 0.25 12;
+    --destructive-foreground: 0.94 0.01 12;
+
+    --border: 0.28 0.03 20;
+    --input: 0.28 0.03 20;
+    --ring: 0.72 0.2 50;
+
+    --chart-1: 0.65 0.24 20;
+    --chart-2: 0.6 0.22 40;
+    --chart-3: 0.72 0.18 50;
+    --chart-4: 0.55 0.2 10;
+    --chart-5: 0.62 0.2 35;
+
+    --sidebar: 0.16 0.025 20;
+    --sidebar-foreground: 0.92 0.01 20;
+    --sidebar-primary: 0.72 0.2 50;
+    --sidebar-primary-foreground: 0.16 0.025 50;
+    --sidebar-accent: 0.22 0.034 20;
+    --sidebar-accent-foreground: 0.88 0.012 20;
+    --sidebar-border: 0.26 0.028 20;
+    --sidebar-ring: 0.72 0.2 50;
+  }
+
+  /* ─── Nature theme ─── */
+  :root[data-theme="nature"] {
+    --background: 0.13 0.02 145;
+    --foreground: 0.93 0.01 145;
+    --card: 0.17 0.026 145;
+    --card-foreground: 0.93 0.01 145;
+    --popover: 0.19 0.028 145;
+    --popover-foreground: 0.9 0.01 145;
+
+    --primary: 0.62 0.2 145;
+    --primary-foreground: 0.13 0.02 145;
+
+    --secondary: 0.2 0.028 145;
+    --secondary-foreground: 0.88 0.012 145;
+    --muted: 0.22 0.022 145;
+    --muted-foreground: 0.56 0.01 145;
+
+    --accent: 0.7 0.18 100;
+    --accent-foreground: 0.13 0.02 100;
+
+    --destructive: 0.55 0.22 25;
+    --destructive-foreground: 0.94 0.012 25;
+
+    --border: 0.27 0.028 145;
+    --input: 0.27 0.028 145;
+    --ring: 0.7 0.18 100;
+
+    --chart-1: 0.62 0.2 145;
+    --chart-2: 0.68 0.18 120;
+    --chart-3: 0.7 0.18 100;
+    --chart-4: 0.58 0.18 170;
+    --chart-5: 0.65 0.2 80;
+
+    --sidebar: 0.16 0.024 145;
+    --sidebar-foreground: 0.9 0.01 145;
+    --sidebar-primary: 0.7 0.18 100;
+    --sidebar-primary-foreground: 0.16 0.024 100;
+    --sidebar-accent: 0.22 0.03 145;
+    --sidebar-accent-foreground: 0.88 0.012 145;
+    --sidebar-border: 0.25 0.026 145;
+    --sidebar-ring: 0.7 0.18 100;
+  }
+
+  /* ─── Purple theme ─── */
+  :root[data-theme="purple"] {
+    --background: 0.13 0.025 285;
+    --foreground: 0.94 0.01 285;
+    --card: 0.18 0.032 285;
+    --card-foreground: 0.94 0.01 285;
+    --popover: 0.2 0.035 285;
+    --popover-foreground: 0.92 0.01 285;
+
+    --primary: 0.62 0.28 285;
+    --primary-foreground: 0.13 0.025 285;
+
+    --secondary: 0.22 0.036 285;
+    --secondary-foreground: 0.88 0.012 285;
+    --muted: 0.24 0.028 285;
+    --muted-foreground: 0.56 0.012 285;
+
+    --accent: 0.7 0.22 320;
+    --accent-foreground: 0.13 0.025 320;
+
+    --destructive: 0.55 0.22 25;
+    --destructive-foreground: 0.94 0.012 25;
+
+    --border: 0.28 0.034 285;
+    --input: 0.28 0.034 285;
+    --ring: 0.7 0.22 320;
+
+    --chart-1: 0.65 0.26 285;
+    --chart-2: 0.62 0.24 310;
+    --chart-3: 0.7 0.22 320;
+    --chart-4: 0.58 0.24 265;
+    --chart-5: 0.66 0.24 295;
+
+    --sidebar: 0.16 0.028 285;
+    --sidebar-foreground: 0.92 0.01 285;
+    --sidebar-primary: 0.7 0.22 320;
+    --sidebar-primary-foreground: 0.16 0.028 320;
+    --sidebar-accent: 0.24 0.038 285;
+    --sidebar-accent-foreground: 0.88 0.012 285;
+    --sidebar-border: 0.26 0.032 285;
+    --sidebar-ring: 0.7 0.22 320;
+  }
+
+  /* ─── Legacy .dark class (kept for backwards compat) ─── */
+  .dark {
+    --background: 0.14 0.018 15;
+    --foreground: 0.94 0.012 15;
+    --card: 0.18 0.022 15;
+    --card-foreground: 0.94 0.012 15;
+    --popover: 0.2 0.025 15;
+    --popover-foreground: 0.92 0.01 15;
+
+    --primary: 0.65 0.26 305;
+    --primary-foreground: 0.14 0.018 15;
+
+    --secondary: 0.22 0.03 15;
+    --secondary-foreground: 0.88 0.015 15;
+    --muted: 0.25 0.02 15;
+    --muted-foreground: 0.58 0.01 15;
+
+    --accent: 0.72 0.21 60;
+    --accent-foreground: 0.14 0.018 60;
+
+    --destructive: 0.55 0.22 25;
+    --destructive-foreground: 0.94 0.012 25;
+
+    --border: 0.3 0.025 15;
+    --input: 0.3 0.025 15;
+    --ring: 0.72 0.21 60;
+
+    --chart-1: 0.7 0.25 310;
+    --chart-2: 0.65 0.26 200;
+    --chart-3: 0.72 0.21 60;
+    --chart-4: 0.55 0.24 40;
+    --chart-5: 0.68 0.24 145;
+
+    --sidebar: 0.18 0.02 15;
+    --sidebar-foreground: 0.92 0.01 15;
+    --sidebar-primary: 0.72 0.21 60;
+    --sidebar-primary-foreground: 0.18 0.02 15;
+    --sidebar-accent: 0.25 0.03 305;
+    --sidebar-accent-foreground: 0.88 0.015 305;
+    --sidebar-border: 0.28 0.025 15;
+    --sidebar-ring: 0.72 0.21 60;
+  }
+
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+  }
+}
+
+@layer utilities {
+  .transition-smooth {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-slide-up {
+    animation: slide-up 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  @keyframes pop-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+    70% {
+      transform: scale(1.04);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .animate-pop-in {
+    animation: pop-in 0.35s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+}
+.leaderboard-rank-top-2 {
+  @apply bg-[oklch(0.65_0.20_145)] text-black font-bold;
+}
+
+.leaderboard-rank-other {
+  @apply bg-[oklch(0.60_0.22_40)] text-white font-bold;
+}
+
+.leaderboard-pill {
+  @apply rounded-full px-5 py-3 flex items-center gap-3 w-full transition-smooth;
+}
+
+.avatar-circle {
+  @apply w-12 h-12 rounded-full bg-card text-foreground flex items-center justify-center font-bold text-sm;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/assets/fonts/BricolageGrotesque.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("/assets/fonts/DMSans.woff2") format("woff2");
+  font-display: swap;
+}

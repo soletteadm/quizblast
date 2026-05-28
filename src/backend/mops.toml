@@ -1,0 +1,32 @@
+[package]
+name = "backend"
+version = "0.1.0"
+
+[build]
+outputDir = "dist"
+args = [ "--release" ]
+
+[canisters.backend]
+main = "main.mo"
+
+[toolchain]
+moc = "1.6.0"
+lintoko = "0.10.0"
+
+[lint]
+extends = true
+
+[moc]
+args = [
+  "--default-persistent-actors",
+  "--actor-idl=system-idl",
+  "--implicit-package=core",
+  "-no-check-ir",
+  "-E=M0236,M0235,M0223,M0237",
+  "-A=M0198"
+]
+
+[dependencies]
+core = "2.2.0"
+caffeineai-http-outcalls = "0.1.1"
+caffeineai-object-storage = "0.1.2"

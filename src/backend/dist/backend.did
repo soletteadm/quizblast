@@ -1,0 +1,329 @@
+type http_request_result = 
+ record {
+   body: blob;
+   headers: vec http_header;
+   status: nat;
+ };
+type http_header = 
+ record {
+   name: text;
+   value: text;
+ };
+type UserRole = 
+ variant {
+   admin;
+   guest;
+   user;
+ };
+type User = 
+ record {
+   email: opt text;
+   nickname: text;
+   "principal": principal;
+ };
+type TransformationOutput = 
+ record {
+   body: blob;
+   headers: vec http_header;
+   status: nat;
+ };
+type TransformationInput = 
+ record {
+   context: blob;
+   response: http_request_result;
+ };
+type Timestamp = int;
+type SharePermission = 
+ variant {
+   viewEdit;
+   viewOnly;
+ };
+type SessionStatus = 
+ variant {
+   active;
+   ended;
+   waiting;
+ };
+type SessionStateView = 
+ record {
+   currentQuestionIndex: nat;
+   currentQuestionStartedAtMs: opt int;
+   playerCount: nat;
+   questionnaireId: nat;
+   sessionId: nat;
+   status: SessionStatus;
+   totalQuestions: nat;
+ };
+type ScoreEntry = 
+ record {
+   completedAt: Timestamp;
+   nickname: text;
+   "principal": opt principal;
+   questionnaireId: nat;
+   rank: nat;
+   score: nat;
+   sessionId: nat;
+ };
+type QuestionnaireSize = 
+ variant {
+   s10;
+   s15;
+   s20;
+   s25;
+   s30;
+   s40;
+   s5;
+   s50;
+ };
+type QuestionnaireShare = 
+ record {
+   accessType: SharePermission;
+   principalId: text;
+ };
+type QuestionnaireMetadata = 
+ record {
+   adminShare: AdminShareType;
+   createdAt: Timestamp;
+   createdBy: principal;
+   creatorNickname: text;
+   description: text;
+   editedAt: opt Timestamp;
+   editedBy: opt principal;
+   editedByNickname: opt text;
+   id: nat;
+   presetSize: QuestionnaireSize;
+   questionCount: nat;
+   shares: vec QuestionnaireShare;
+   title: text;
+ };
+type QuestionnaireImageGroup = 
+ record {
+   creatorNickname: text;
+   images: vec ImageMeta;
+   questionnaireId: nat;
+   questionnaireTitle: text;
+ };
+type Questionnaire = 
+ record {
+   adminShare: AdminShareType;
+   createdAt: Timestamp;
+   createdBy: principal;
+   creatorNickname: text;
+   description: text;
+   editedAt: opt Timestamp;
+   editedBy: opt principal;
+   editedByNickname: opt text;
+   id: nat;
+   presetSize: QuestionnaireSize;
+   questions: vec Question;
+   shares: vec QuestionnaireShare;
+   title: text;
+ };
+type Question = 
+ record {
+   animationType: opt text;
+   answerType: AnswerType;
+   choices: vec AnswerChoice;
+   correctChoiceIds: vec nat;
+   id: nat;
+   imageSizeBytes: opt nat;
+   imageStorageKey: opt text;
+   imageUrl: opt text;
+   pointMultiplier: opt text;
+   "text": text;
+   timeLimitSeconds: nat;
+ };
+type LeaderboardEntry = 
+ record {
+   nickname: text;
+   rank: nat;
+   score: nat;
+ };
+type ImageMeta = 
+ record {
+   fileSizeBytes: opt nat;
+   imageStorageKey: opt text;
+   imageUrl: opt text;
+   questionIndex: nat;
+   questionText: text;
+   uploadedAt: opt int;
+ };
+type AnswerType = 
+ variant {
+   multi;
+   single;
+ };
+type AnswerChoice = 
+ record {
+   id: nat;
+   "text": text;
+ };
+type AiProviderStatus = 
+ record {
+   activeProvider: opt AiProvider;
+   providers: vec record {
+                    hasKey: bool;
+                    provider: AiProvider;
+                  };
+ };
+type AiProvider = 
+ variant {
+   anthropic;
+   googleGemini;
+   openai;
+ };
+type AiImageResponse = record {imageUrl: text;};
+type AiImageRequest = 
+ record {
+   context: text;
+   questionText: text;
+ };
+type AiGenerateRequest = 
+ record {
+   answerType: AnswerType;
+   clarifications: vec record {
+                         text;
+                         text;
+                       };
+   numChoices: nat;
+   presetSize: QuestionnaireSize;
+   timeLimitSeconds: nat;
+   topic: text;
+ };
+type AiClarifyResponse = 
+ record {
+   clarifyingQuestions: vec text;
+   readyToGenerate: bool;
+ };
+type AdminShareType = 
+ variant {
+   none;
+   viewEdit;
+   viewOnly;
+ };
+type Admin = 
+ record {
+   addedAt: Timestamp;
+   name: text;
+   "principal": principal;
+ };
+service : {
+  addAdmin: ("principal": principal, name: text) -> ();
+  addUser: ("principal": principal, nickname: text, email: opt text) -> ();
+  advanceQuestion: (sessionId: nat) -> (bool);
+  aiGenerateImage: (req: AiImageRequest) -> (AiImageResponse);
+  aiGenerateQuestionnaire: (req: AiGenerateRequest) -> (Questionnaire);
+  aiGetClarifyingQuestions: (topic: text, priorClarifications:
+   vec record {
+         text;
+         text;
+       }) -> (AiClarifyResponse);
+  createQuestionnaire: (title: text, description: text, questions:
+   vec Question, presetSize: QuestionnaireSize) -> (nat);
+  deleteQuestionImage: (questionnaireId: nat, questionIndex: nat) ->
+   (variant {
+      err: text;
+      ok;
+    });
+  deleteQuestionnaire: (id: nat) -> (bool);
+  deleteSession: (sessionId: nat) -> (variant {
+                                        err: text;
+                                        ok;
+                                      });
+  endSession: (sessionId: nat) -> (bool);
+  getAiProviderStatus: () -> (AiProviderStatus) query;
+  getFinalResults: (sessionId: nat) -> (vec LeaderboardEntry) query;
+  getLeaderboard: (sessionId: nat) -> (vec LeaderboardEntry) query;
+  getMyProfile: () -> (opt User) query;
+  getMyRole: () -> (UserRole) query;
+  getMyScores: () -> (vec ScoreEntry) query;
+  getQuestionnaire: (id: nat) ->
+   (variant {
+      err: text;
+      ok: Questionnaire;
+    }) query;
+  getQuestionnaireAccessInfo: (id: nat) ->
+   (variant {
+      err: text;
+      ok: record {
+            canEdit: bool;
+            canView: bool;
+          };
+    }) query;
+  getQuestionnaireShares: (id: nat) ->
+   (variant {
+      err: text;
+      ok: vec QuestionnaireShare;
+    }) query;
+  getSessionQuestionnaire: (sessionId: nat, questionnaireId: nat) ->
+   (variant {
+      err: text;
+      ok: Questionnaire;
+    }) query;
+  getSessionState: (sessionId: nat) -> (opt SessionStateView) query;
+  getSessions: () -> (vec SessionStateView) query;
+  isAdmin: () -> (bool) query;
+  joinSession: (sessionId: nat, nickname: text) -> (bool);
+  joinSessionAsGuest: (sessionId: nat, guestId: text, nickname: text) ->
+   (bool);
+  launchSession: (questionnaireId: nat) -> (nat);
+  listAdmins: () -> (vec Admin) query;
+  listAllAccessibleImages: () -> (vec QuestionnaireImageGroup) query;
+  listQuestionnaireImages: (questionnaireId: nat) ->
+   (variant {
+      err: text;
+      ok: vec ImageMeta;
+    }) query;
+  listQuestionnaires: () -> (vec Questionnaire) query;
+  listQuestionnairesMetadata: () -> (vec QuestionnaireMetadata) query;
+  listQuestionnairesWithAccess: () ->
+   (vec record {
+          canEdit: bool;
+          canView: bool;
+          questionnaire: Questionnaire;
+        }) query;
+  persistScore: (sessionId: nat) -> (bool);
+  removeAdmin: ("principal": principal) -> ();
+  removeAiProviderConfig: (provider: AiProvider) -> (variant {
+                                                       err: text;
+                                                       ok;
+                                                     });
+  revokeAdminShare: (id: nat) -> (variant {
+                                    err: text;
+                                    ok;
+                                  });
+  revokeQuestionnaireShare: (id: nat, principalId: text) ->
+   (variant {
+      err: text;
+      ok;
+    });
+  searchUsers: (term: text) -> (vec User) query;
+  setActiveAiProvider: (provider: AiProvider) -> (variant {
+                                                    err: text;
+                                                    ok;
+                                                  });
+  setAiProviderConfig: (provider: AiProvider, apiKey: text) ->
+   (variant {
+      err: text;
+      ok;
+    });
+  setApiKey: (key: text) -> ();
+  shareQuestionnaireWithAllAdmins: (id: nat, accessType: SharePermission) ->
+   (variant {
+      err: text;
+      ok;
+    });
+  shareQuestionnaireWithPrincipal: (id: nat, principalId: text, accessType:
+   SharePermission) -> (variant {
+                          err: text;
+                          ok;
+                        });
+  submitAnswer: (sessionId: nat, questionId: nat, choiceIds: vec nat,
+   answeredAtMs: int) -> (bool);
+  submitAnswerAsGuest: (sessionId: nat, guestId: text, questionId: nat,
+   choiceIds: vec nat, answeredAtMs: int) -> (bool);
+  transform: (input: TransformationInput) -> (TransformationOutput) query;
+  updateQuestionnaire: (id: nat, title: text, description: text, questions:
+   vec Question, presetSize: QuestionnaireSize) -> (bool);
+  upsertMyProfile: (nickname: text, email: opt text) -> ();
+}

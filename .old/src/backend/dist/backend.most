@@ -1,0 +1,153 @@
+// Version: 1.0.0
+type AdminShareType__329527846 = {#none; #viewEdit; #viewOnly};
+type Admin__502605672 =
+  {addedAt : Timestamp__301639476; name : Text; principal : Principal};
+type AiProviderConfig__1038005257 =
+  {apiKey : Text; provider : AiProvider__740742953};
+type AiProvider__740742953 = {#anthropic; #googleGemini; #openai};
+type AnswerChoice__816346746 = {id : Nat; text : Text};
+type AnswerType__384260324 = {#multi; #single};
+type Data__791452850<K, V> =
+  {var count : Nat__490723111; kvs : [var ?(K, V)]};
+type Int__270357528 = Int__616954475;
+type Int__616954475 = Int;
+type Internal__8484328<K, V> =
+  {children : [var ?Node__46230540<K, V>]; data : Data__791452850<K, V>};
+type Leaf__809889148<K, V> = {data : Data__791452850<K, V>};
+type Nat__490723111 = Nat__920180692;
+type Nat__920180692 = Nat;
+type Node__46230540<K, V> =
+  {#internal : Internal__8484328<K, V>; #leaf : Leaf__809889148<K, V>};
+type PlayerAnswer__671860625 =
+  {answeredAtMs : Int; choiceIds : [Nat]; questionId : Nat};
+type PlayerIdentity__230355979 = {#guest : Text; #registered : Principal};
+type QuestionRound__228251962 = {questionId : Nat; startedAtMs : Int};
+type Question__1034149941 =
+  {
+    animationType : ?Text;
+    answerType : AnswerType__384260324;
+    choices : [AnswerChoice__816346746];
+    correctChoiceIds : [Nat];
+    id : Nat;
+    imageSizeBytes : ?Nat;
+    imageStorageKey : ?Text;
+    imageUrl : ?Text;
+    pointMultiplier : ?Text;
+    text : Text;
+    timeLimitSeconds : Nat
+  };
+type QuestionnaireShare__313880640 =
+  {accessType : SharePermission__152722280; principalId : Text};
+type QuestionnaireSize__878886847 =
+  {#s10; #s15; #s20; #s25; #s30; #s40; #s5; #s50};
+type Questionnaire__1064902445 =
+  {
+    adminShare : AdminShareType__329527846;
+    createdAt : Timestamp__301639476;
+    createdBy : Principal;
+    creatorNickname : Text;
+    description : Text;
+    editedAt : ?Timestamp__301639476;
+    editedBy : ?Principal;
+    editedByNickname : ?Text;
+    id : Nat;
+    presetSize : QuestionnaireSize__878886847;
+    questions : [Question__1034149941];
+    shares : [QuestionnaireShare__313880640];
+    title : Text
+  };
+type ScoreEntry__840609919 =
+  {
+    completedAt : Timestamp__301639476;
+    nickname : Text;
+    principal : ?Principal;
+    questionnaireId : Nat;
+    rank : Nat;
+    score : Nat;
+    sessionId : Nat
+  };
+type SessionPlayer__572457607 =
+  {
+    answeredQuestions : [PlayerAnswer__671860625];
+    identity : PlayerIdentity__230355979;
+    nickname : Text;
+    rank : Nat;
+    score : Nat
+  };
+type SessionStatus__459895397 = {#active; #ended; #waiting};
+type Session__897207193 =
+  {
+    currentQuestionIndex : Nat;
+    endedAt : ?Timestamp__301639476;
+    id : Nat;
+    players : [SessionPlayer__572457607];
+    questionRounds : [QuestionRound__228251962];
+    questionnaireId : Nat;
+    startedAt : ?Timestamp__301639476;
+    status : SessionStatus__459895397
+  };
+type SharePermission__152722280 = {#viewEdit; #viewOnly};
+type Time__796480547 = Int__270357528;
+type Time__900049286 = Time__796480547;
+type Timestamp__301639476 = Time__900049286;
+type User__933515552 =
+  {email : ?Text; nickname : Text; principal : Principal};
+actor {
+  stable activeAiProviderCell :
+    {
+      var blockIndex : Nat__490723111;
+      var blocks : [var [var ?Text]];
+      var elementIndex : Nat__490723111
+    };
+  stable admins :
+    {
+      var blockIndex : Nat__490723111;
+      var blocks : [var [var ?Admin__502605672]];
+      var elementIndex : Nat__490723111
+    };
+  stable aiProviderConfigs :
+    {
+      var root : Node__46230540<Text, AiProviderConfig__1038005257>;
+      var size : Nat__490723111
+    };
+  stable nextQuestionnaireIdCell :
+    {
+      var blockIndex : Nat__490723111;
+      var blocks : [var [var ?Nat]];
+      var elementIndex : Nat__490723111
+    };
+  stable nextSessionIdCell :
+    {
+      var blockIndex : Nat__490723111;
+      var blocks : [var [var ?Nat]];
+      var elementIndex : Nat__490723111
+    };
+  stable openAiApiKeyCell :
+    {
+      var blockIndex : Nat__490723111;
+      var blocks : [var [var ?Text]];
+      var elementIndex : Nat__490723111
+    };
+  stable questionnaires :
+    {
+      var root : Node__46230540<Nat, Questionnaire__1064902445>;
+      var size : Nat__490723111
+    };
+  stable scores :
+    {
+      var blockIndex : Nat__490723111;
+      var blocks : [var [var ?ScoreEntry__840609919]];
+      var elementIndex : Nat__490723111
+    };
+  stable sessions :
+    {
+      var root : Node__46230540<Nat, Session__897207193>;
+      var size : Nat__490723111
+    };
+  stable users :
+    {
+      var blockIndex : Nat__490723111;
+      var blocks : [var [var ?User__933515552]];
+      var elementIndex : Nat__490723111
+    }
+};

@@ -1,0 +1,22 @@
+{
+  "overview": "QuizBlast is a real-time Kahoot-style quiz platform with admin dashboard, AI quiz generation, image uploads, and live multiplayer gameplay.",
+  "features": [
+    "Live multiplayer quiz sessions",
+    "Admin dashboard with quiz management",
+    "AI-powered quiz generation",
+    "Custom image uploads per question with 100KB validation",
+    "Admin image audit panel to view and delete images",
+    "Role-based access (admin, user, guest)",
+    "Player leaderboard and results history"
+  ],
+  "category": "quiz-game",
+  "tags": [
+    "quiz",
+    "multiplayer",
+    "real-time",
+    "education",
+    "game",
+    "admin"
+  ],
+  "last_updated": "2026-05-26T10:39:25.124Z"
+}
