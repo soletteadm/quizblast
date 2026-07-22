@@ -14,6 +14,8 @@ import UserLib "../lib/user";
 import OutCall "mo:caffeineai-http-outcalls/outcall";
 import PermTypes "../types/questionnaire-permissions";
 import Text "mo:core/Text";
+import Int "mo:core/Int";
+import Blob "mo:core/Blob";
 
 // nextIdCell is a single-element List<Nat> used as a mutable counter
 mixin (
@@ -254,7 +256,7 @@ mixin (
         canView(caller, q)
       }).toArray()
     };
-    qs.map<QTypes.Questionnaire, QTypes.QuestionnaireMetadata>(
+    qs.map(
       func(q) {
         {
           id = q.id;
@@ -290,7 +292,7 @@ mixin (
         canView(caller, q)
       }).toArray()
     };
-    qs.map<QTypes.Questionnaire, { questionnaire : QTypes.Questionnaire; canView : Bool; canEdit : Bool }>(
+    qs.map(
       func(q) {
         { questionnaire = q; canView = canView(caller, q); canEdit = canEdit(caller, q) }
       }
@@ -311,7 +313,7 @@ mixin (
       case (?q) {
         if (not canEdit(caller, q)) return #err "Access denied: only creator or editors can share";
         var found = false;
-        let updated : [PermTypes.QuestionnaireShare] = q.shares.map<PermTypes.QuestionnaireShare, PermTypes.QuestionnaireShare>(
+        let updated : [PermTypes.QuestionnaireShare] = q.shares.map(
           func(s) {
             if (s.principalId == principalId) {
               found := true;
@@ -322,7 +324,7 @@ mixin (
         let newShares : [PermTypes.QuestionnaireShare] = if (found) {
           updated
         } else {
-          Array.tabulate<PermTypes.QuestionnaireShare>(updated.size() + 1, func(i) {
+          Array.tabulate(updated.size() + 1, func(i) {
             if (i < updated.size()) { updated[i] } else {
               let entry : PermTypes.QuestionnaireShare = { principalId = principalId; accessType = accessType };
               entry
@@ -439,26 +441,102 @@ mixin (
   };
 
   /// List all images across all questionnaires the caller can access.
-  public shared query ({ caller }) func listAllAccessibleImages() : async [QTypes.QuestionnaireImageGroup] {
-    let result = List.empty<QTypes.QuestionnaireImageGroup>();
-    for ((_, q) in questionnaires.entries()) {
+  /// List image metadata (no full blob) for all images the caller can access.
+  /// Returns at most 100 entries, sorted newest-questionnaire first.
+  /// This replaces the old listAllAccessibleImages that returned QuestionnaireImageGroup
+  /// and hit the 3 MB IC response limit.
+  public shared query ({ caller }) func listAllAccessibleImages() : async [QTypes.ImageMetaWithPreview] {
+    // Collect all questionnaires the caller can access
+    let allQs = questionnaires.values().toArray();
+
+    // Build flat list of (createdAt, preview) across all accessible questionnaires
+    let flat = List.empty<QTypes.ImageMetaWithPreview>();
+    for (q in allQs.vals()) {
       let accessible = AdminLib.isRootAdmin(caller)
         or canView(caller, q)
         or caller == q.createdBy;
       if (accessible) {
-        let images = QuestionnaireLib.getImagesFromQuestions(q.questions);
-        if (images.size() > 0) {
-          let group : QTypes.QuestionnaireImageGroup = {
-            questionnaireId = q.id;
-            questionnaireTitle = q.title;
-            creatorNickname = q.creatorNickname;
-            images;
+        var idx = 0;
+        for (question in q.questions.vals()) {
+          let hasImage = switch (question.imageStorageKey) {
+            case (?_) true;
+            case null { switch (question.imageUrl) { case (?_) true; case null false } };
           };
-          result.add(group);
+          if (hasImage) {
+            let entry : QTypes.ImageMetaWithPreview = {
+              imageId = idx;
+              questionnaireId = q.id;
+              questionnaireTitle = q.title;
+              creatorNickname = q.creatorNickname;
+              questionIndex = idx;
+              questionText = question.text;
+              storageKey = question.imageStorageKey;
+              imageUrl = question.imageUrl;
+              sizeBytes = question.imageSizeBytes;
+              mimeType = question.imageMimeType;
+              previewBytes = Blob.fromArray([]); // externally stored blobs cannot be fetched in query
+              createdAt = q.createdAt;
+            };
+            flat.add(entry);
+          };
+          idx += 1;
         };
       };
     };
-    result.toArray()
+
+    // Sort by createdAt descending (newest questionnaire first)
+    let arr = flat.toArray();
+    let sorted = arr.sort(
+      func(a, b) { Int.compare(b.createdAt, a.createdAt) },
+    );
+
+    // Cap at 100
+    let cap = if (sorted.size() <= 100) sorted.size() else 100;
+    Array.tabulate(cap, func(i) { sorted[i] })
+  };
+
+  // ── Image link-back endpoint ──────────────────────────────────────────────────
+
+  /// Link an already-uploaded object-storage image back to a specific question.
+  /// Call this after saveImage succeeds on the frontend to persist the storageKey
+  /// in the questionnaire's stable state. Without this call the image blob lives in
+  /// object-storage but the question record has no reference to it — so the image
+  /// appears to be missing when the questionnaire is loaded.
+  ///
+  /// Returns #err with a descriptive message on any failure so the caller can surface it.
+  public shared ({ caller }) func linkImageToQuestion(
+    questionnaireId : Nat,
+    questionIndex : Nat,
+    storageKey : Text,
+    sizeBytes : Nat,
+    mimeType : ?Text,
+  ) : async { #ok; #err : Text } {
+    switch (questionnaires.get(questionnaireId)) {
+      case null {
+        #err ("Questionnaire " # debug_show(questionnaireId) # " not found — create it before linking an image")
+      };
+      case (?q) {
+        if (not canEdit(caller, q) and not AdminLib.isRootAdmin(caller)) {
+          return #err "Not authorized: must have edit access to link an image";
+        };
+        if (questionIndex >= q.questions.size()) {
+          return #err ("Question index " # debug_show(questionIndex) # " out of range (questionnaire has " # debug_show(q.questions.size()) # " questions)");
+        };
+        let newQuestions = Array.tabulate(q.questions.size(), func(i) {
+          if (i == questionIndex) {
+            { q.questions[i] with
+              imageStorageKey = ?storageKey;
+              imageSizeBytes = ?sizeBytes;
+              imageMimeType = mimeType;
+            }
+          } else {
+            q.questions[i]
+          }
+        });
+        questionnaires.add(questionnaireId, { q with questions = newQuestions });
+        #ok
+      };
+    }
   };
 
   // ── AI endpoints ───────────────────────────────────────────────────────────────

@@ -48,4 +48,26 @@ mixin (admins : List.List<AdminTypes.Admin>) {
     };
     AdminLib.listAdmins(admins)
   };
+
+  // Returns all admins including frozen — for admin management UI.
+  public query ({ caller }) func listAllAdmins() : async [AdminTypes.Admin] {
+    if (not AdminLib.isAdmin(admins, caller)) {
+      Runtime.trap("Unauthorized: admin only");
+    };
+    AdminLib.listAllAdmins(admins)
+  };
+
+  public shared ({ caller }) func freezeAdmin(target : Principal) : async () {
+    if (not AdminLib.isRootAdmin(caller)) {
+      Runtime.trap("Unauthorized: root admin only");
+    };
+    AdminLib.freezeAdmin(admins, target);
+  };
+
+  public shared ({ caller }) func unfreezeAdmin(target : Principal) : async () {
+    if (not AdminLib.isRootAdmin(caller)) {
+      Runtime.trap("Unauthorized: root admin only");
+    };
+    AdminLib.unfreezeAdmin(admins, target);
+  };
 };

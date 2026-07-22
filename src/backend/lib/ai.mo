@@ -642,6 +642,7 @@ module {
       pointMultiplier = null;
       imageStorageKey = null;
       imageSizeBytes = null;
+      imageMimeType = null;
     };
   };
 

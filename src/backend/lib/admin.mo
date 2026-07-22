@@ -26,8 +26,9 @@ module {
       };
     };
     // Fallback: check the dynamic admins List for runtime-added admins.
+    // Frozen dynamic admins are NOT treated as admin.
     for (a in admins.toArray().vals()) {
-      if (Principal.equal(a.principal, principal)) {
+      if (Principal.equal(a.principal, principal) and not a.isFrozen) {
         return true;
       };
     };
@@ -43,7 +44,7 @@ module {
     // Idempotent: only add if not already admin
     let exists = admins.any(func(a) { a.principal == principal });
     if (not exists) {
-      admins.add({ principal; name; addedAt = now });
+      admins.add({ principal; name; addedAt = now; isFrozen = false });
     };
   };
 
@@ -59,8 +60,36 @@ module {
     };
   };
 
+  // Returns only non-frozen admins (used for access control display).
   public func listAdmins(admins : List.List<Types.Admin>) : [Types.Admin] {
+    admins.filter(func(a) { not a.isFrozen }).toArray()
+  };
+
+  // Returns all admins including frozen (used for admin management UI).
+  public func listAllAdmins(admins : List.List<Types.Admin>) : [Types.Admin] {
     admins.toArray()
+  };
+
+  public func freezeAdmin(
+    admins : List.List<Types.Admin>,
+    target : Principal,
+  ) : () {
+    admins.mapInPlace(
+      func(a) {
+        if (Principal.equal(a.principal, target)) { { a with isFrozen = true } } else { a };
+      }
+    );
+  };
+
+  public func unfreezeAdmin(
+    admins : List.List<Types.Admin>,
+    target : Principal,
+  ) : () {
+    admins.mapInPlace(
+      func(a) {
+        if (Principal.equal(a.principal, target)) { { a with isFrozen = false } } else { a };
+      }
+    );
   };
   // Root-admin check: checks ADMIN_PRINCIPALS directly, bypassing the dynamic admins list.
   // Use this wherever ADMIN_PRINCIPALS must override all sharing/access restrictions.

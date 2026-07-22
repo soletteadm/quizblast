@@ -103,9 +103,9 @@ module {
   /// fields cleared. If questionIndex is out of bounds, returns original unchanged.
   public func clearQuestionImage(questions : [Types.Question], questionIndex : Nat) : [Types.Question] {
     if (questionIndex >= questions.size()) return questions;
-    Array.tabulate<Types.Question>(questions.size(), func(i) {
+    Array.tabulate(questions.size(), func(i) {
       if (i == questionIndex) {
-        { questions[i] with imageUrl = null; imageStorageKey = null; imageSizeBytes = null }
+        { questions[i] with imageUrl = null; imageStorageKey = null; imageSizeBytes = null; imageMimeType = null }
       } else {
         questions[i]
       }
@@ -135,7 +135,7 @@ module {
           fileSizeBytes = q.imageSizeBytes;
           uploadedAt = null;
         };
-        result := Array.tabulate<Types.ImageMeta>(result.size() + 1, func(j) {
+        result := Array.tabulate(result.size() + 1, func(j) {
           if (j < result.size()) result[j] else meta
         });
       };

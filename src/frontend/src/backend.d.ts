@@ -61,6 +61,20 @@ export interface AiProviderStatus {
         hasKey: boolean;
     }>;
 }
+export interface ImageMetaWithPreview {
+    previewBytes: Uint8Array;
+    createdAt: bigint;
+    mimeType?: string;
+    creatorNickname: string;
+    questionIndex: bigint;
+    questionText: string;
+    questionnaireId: bigint;
+    imageUrl?: string;
+    storageKey?: string;
+    questionnaireTitle: string;
+    sizeBytes?: bigint;
+    imageId: bigint;
+}
 export interface TransformationInput {
     context: Uint8Array;
     response: http_request_result;
@@ -83,15 +97,6 @@ export interface User {
     nickname: string;
     email?: string;
 }
-export interface QuestionnaireImageGroup {
-    creatorNickname: string;
-    questionnaireId: bigint;
-    questionnaireTitle: string;
-    images: Array<ImageMeta>;
-}
-export interface AiImageResponse {
-    imageUrl: string;
-}
 export interface Questionnaire {
     id: bigint;
     title: string;
@@ -107,6 +112,9 @@ export interface Questionnaire {
     editedAt?: Timestamp;
     editedBy?: Principal;
 }
+export interface AiImageResponse {
+    imageUrl: string;
+}
 export interface http_header {
     value: string;
     name: string;
@@ -117,6 +125,7 @@ export interface http_request_result {
     headers: Array<http_header>;
 }
 export interface Admin {
+    isFrozen: boolean;
     principal: Principal;
     name: string;
     addedAt: Timestamp;
@@ -132,6 +141,7 @@ export interface AiImageRequest {
 export interface Question {
     id: bigint;
     correctChoiceIds: Array<bigint>;
+    imageMimeType?: string;
     animationType?: string;
     text: string;
     imageStorageKey?: string;
@@ -212,6 +222,7 @@ export interface backendInterface {
         err: string;
     }>;
     endSession(sessionId: bigint): Promise<boolean>;
+    freezeAdmin(target: Principal): Promise<void>;
     getAiProviderStatus(): Promise<AiProviderStatus>;
     getFinalResults(sessionId: bigint): Promise<Array<LeaderboardEntry>>;
     getLeaderboard(sessionId: bigint): Promise<Array<LeaderboardEntry>>;
@@ -255,8 +266,16 @@ export interface backendInterface {
     joinSession(sessionId: bigint, nickname: string): Promise<boolean>;
     joinSessionAsGuest(sessionId: bigint, guestId: string, nickname: string): Promise<boolean>;
     launchSession(questionnaireId: bigint): Promise<bigint>;
+    linkImageToQuestion(questionnaireId: bigint, questionIndex: bigint, storageKey: string, sizeBytes: bigint, mimeType: string | null): Promise<{
+        __kind__: "ok";
+        ok: null;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
     listAdmins(): Promise<Array<Admin>>;
-    listAllAccessibleImages(): Promise<Array<QuestionnaireImageGroup>>;
+    listAllAccessibleImages(): Promise<Array<ImageMetaWithPreview>>;
+    listAllAdmins(): Promise<Array<Admin>>;
     listQuestionnaireImages(questionnaireId: bigint): Promise<{
         __kind__: "ok";
         ok: Array<ImageMeta>;
@@ -327,6 +346,7 @@ export interface backendInterface {
     submitAnswer(sessionId: bigint, questionId: bigint, choiceIds: Array<bigint>, answeredAtMs: bigint): Promise<boolean>;
     submitAnswerAsGuest(sessionId: bigint, guestId: string, questionId: bigint, choiceIds: Array<bigint>, answeredAtMs: bigint): Promise<boolean>;
     transform(input: TransformationInput): Promise<TransformationOutput>;
+    unfreezeAdmin(target: Principal): Promise<void>;
     updateQuestionnaire(id: bigint, title: string, description: string, questions: Array<Question>, presetSize: QuestionnaireSize): Promise<boolean>;
     upsertMyProfile(nickname: string, email: string | null): Promise<void>;
 }

@@ -65,6 +65,14 @@ export function QuestionnairesPage() {
   const [sharePanel, setSharePanel] = useState<SharePanelState | null>(null);
   const [showPermissionDialog, setShowPermissionDialog] = useState(false);
 
+  // Date filter: default to 7 days ago
+  const defaultFromDate = () => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return d.toISOString().slice(0, 10);
+  };
+  const [fromDate, setFromDate] = useState<string>(defaultFromDate);
+
   const currentPrincipalText = principal?.toText() ?? "";
 
   const { data: questionnaires = [], isLoading } = useQuery<
@@ -157,6 +165,23 @@ export function QuestionnairesPage() {
     return q.shares.length > 0 || q.adminShare !== AdminShareType.none;
   }
 
+  // Effective date: max of createdAt and editedAt
+  function effectiveDate(q: QuestionnaireListItem): bigint {
+    const edited = q.editedAt;
+    return edited !== undefined && edited > q.createdAt ? edited : q.createdAt;
+  }
+
+  // Sort most-recently-active first
+  const sortedQuestionnaires = [...questionnaires].sort((a, b) =>
+    Number(effectiveDate(b) - effectiveDate(a)),
+  );
+
+  // Filter by fromDate
+  const fromDateNs = BigInt(new Date(fromDate).getTime()) * 1_000_000n;
+  const filteredQuestionnaires = sortedQuestionnaires.filter(
+    (q) => effectiveDate(q) >= fromDateNs,
+  );
+
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto pb-24 md:pb-6">
       {/* Header */}
@@ -215,10 +240,57 @@ export function QuestionnairesPage() {
         </div>
       )}
 
+      {/* Date filter */}
+      {!isLoading && (
+        <div
+          className="flex items-center gap-3 mb-5 flex-wrap"
+          data-ocid="questionnaires.filter_section"
+        >
+          <label
+            htmlFor="from-date"
+            className="text-sm font-medium text-foreground shrink-0"
+          >
+            From date
+          </label>
+          <input
+            id="from-date"
+            type="date"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            className="h-9 px-3 rounded-lg border border-input bg-card text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-smooth"
+            data-ocid="questionnaires.from_date_input"
+          />
+          <span className="text-xs text-muted-foreground">
+            {filteredQuestionnaires.length} of {questionnaires.length}{" "}
+            questionnaire{questionnaires.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+      )}
+
+      {/* No results after filtering */}
+      {!isLoading &&
+        questionnaires.length > 0 &&
+        filteredQuestionnaires.length === 0 && (
+          <div
+            className="flex flex-col items-center justify-center py-16 text-center border border-dashed border-border rounded-2xl bg-card/30"
+            data-ocid="questionnaires.filtered_empty_state"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center mb-3">
+              <CalendarDays size={24} className="text-muted-foreground" />
+            </div>
+            <h3 className="font-display font-bold text-base text-foreground mb-1">
+              No results for this date range
+            </h3>
+            <p className="text-muted-foreground text-sm">
+              Try moving the from-date earlier to see more questionnaires.
+            </p>
+          </div>
+        )}
+
       {/* List */}
-      {!isLoading && questionnaires.length > 0 && (
+      {!isLoading && filteredQuestionnaires.length > 0 && (
         <div className="space-y-3">
-          {questionnaires.map((q, idx) => {
+          {filteredQuestionnaires.map((q, idx) => {
             const size = QUESTIONNAIRE_SIZE_LABELS[q.presetSize];
             const isDeleting = deletingId === q.id || deleteMutation.isPending;
             const creatorDisplay = q.creatorNickname?.trim()

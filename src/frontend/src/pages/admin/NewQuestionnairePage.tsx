@@ -1,6 +1,7 @@
 import { createActor } from "@/backend";
 import { AnswerType, QuestionnaireSize } from "@/backend";
 import { QuestionImageUpload } from "@/components/shared/QuestionImageUpload";
+import { isValidImageUrl, useObjectStorage } from "@/hooks/useObjectStorage";
 import { cn } from "@/lib/utils";
 import type { AnimationType, PointMultiplier } from "@/types";
 import { useActor } from "@caffeineai/core-infrastructure";
@@ -18,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -34,7 +36,9 @@ interface ManualQuestion {
   id: number;
   text: string;
   imageUrl: string;
+  imageStorageKey?: string;
   imageSizeBytes?: number;
+  imageMimeType?: string;
   timeLimitSeconds: number;
   answerType: AnswerType;
   choices: ManualChoice[];
@@ -151,7 +155,9 @@ function QuestionCard({
   onChange,
   onDelete,
 }: QuestionCardProps) {
+  const { uploadFile, getImageUrl: _getImageUrl } = useObjectStorage();
   const [isUploading, setIsUploading] = useState(false);
+  // _getImageUrl kept to ensure single hook instance; child component resolves URL itself.
   let nextChoiceId = Math.max(...question.choices.map((c) => c.id), 0) + 1;
 
   const updateChoice = (choiceId: number, patch: Partial<ManualChoice>) => {
@@ -207,28 +213,34 @@ function QuestionCard({
 
   const handleImageUpload = async (file: File) => {
     setIsUploading(true);
+    // Show a local blob preview immediately.
+    const localBlobUrl = URL.createObjectURL(file);
+    onChange({
+      ...question,
+      imageUrl: localBlobUrl,
+      imageSizeBytes: file.size,
+      imageMimeType: file.type,
+    });
     try {
-      // TODO: replace with object-storage upload when available
-      // 100KB gate is enforced by QuestionImageUpload before this is called
-      const reader = new FileReader();
-      await new Promise<void>((resolve, reject) => {
-        reader.onload = (ev) => {
-          const result = ev.target?.result;
-          if (typeof result === "string") {
-            onChange({
-              ...question,
-              imageUrl: result,
-              imageSizeBytes: file.size,
-            });
-            resolve();
-          } else {
-            reject(new Error("Failed to read file"));
-          }
-        };
-        reader.onerror = () => reject(new Error("File read error"));
-        reader.readAsDataURL(file);
+      const hashUint8Array = await uploadFile(file);
+      const storageKey = JSON.stringify(Array.from(hashUint8Array));
+
+      // Persist the storage key immediately — keep the blob as visible URL.
+      // QuestionImageUpload will resolve the permanent URL via its own
+      // cancellable retry loop once isUploading becomes false.
+      onChange({
+        ...question,
+        imageStorageKey: storageKey,
+        imageUrl: localBlobUrl,
+        imageSizeBytes: file.size,
+        imageMimeType: file.type,
       });
+    } catch (err) {
+      URL.revokeObjectURL(localBlobUrl);
+      onChange({ ...question, imageUrl: "", imageStorageKey: undefined });
+      toast.error(err instanceof Error ? err.message : "Image upload failed");
     } finally {
+      // Clear uploading flag — child component handles URL resolution.
       setIsUploading(false);
     }
   };
@@ -428,8 +440,17 @@ function QuestionCard({
           </span>
           <QuestionImageUpload
             imageUrl={question.imageUrl || undefined}
+            imageStorageKey={question.imageStorageKey}
             onUpload={handleImageUpload}
-            onRemove={() => onChange({ ...question, imageUrl: "" })}
+            onRemove={() => {
+              onChange({
+                ...question,
+                imageUrl: "",
+                imageStorageKey: undefined,
+                imageSizeBytes: undefined,
+                imageMimeType: undefined,
+              });
+            }}
             isUploading={isUploading}
             index={index}
             ocidPrefix="manual"
@@ -768,14 +789,49 @@ export function NewQuestionnairePage() {
         animationType: q.animationType ?? undefined,
         pointMultiplier: q.pointMultiplier,
         imageSizeBytes: q.imageSizeBytes ? BigInt(q.imageSizeBytes) : undefined,
+        imageStorageKey: q.imageStorageKey,
       }));
       const size = presetSizeFromCount(manualQuestions.length);
-      return actor.createQuestionnaire(
+      const newId = await actor.createQuestionnaire(
         manualTitle.trim(),
         manualDescription.trim(),
         questions,
         size,
       );
+      // Link uploaded images to the new questionnaire
+      const linkActor = actor as unknown as {
+        linkImageToQuestion: (
+          questionnaireId: bigint,
+          questionIndex: bigint,
+          storageKey: string,
+          sizeBytes: bigint,
+          mimeType: string,
+        ) => Promise<{ __kind__: string; err?: string }>;
+      };
+      for (let i = 0; i < manualQuestions.length; i++) {
+        const q = manualQuestions[i];
+        if (q.imageStorageKey && q.imageSizeBytes && q.imageMimeType) {
+          try {
+            const linkResult = await linkActor.linkImageToQuestion(
+              newId,
+              BigInt(i),
+              q.imageStorageKey,
+              BigInt(q.imageSizeBytes),
+              q.imageMimeType,
+            );
+            if (linkResult && linkResult.__kind__ === "err") {
+              toast.error(
+                `Question ${i + 1} image could not be saved: ${linkResult.err}`,
+              );
+            }
+          } catch (linkErr) {
+            toast.error(
+              `Question ${i + 1} image link failed: ${linkErr instanceof Error ? linkErr.message : String(linkErr)}`,
+            );
+          }
+        }
+      }
+      return newId;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["questionnaires"] });

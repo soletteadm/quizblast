@@ -78,6 +78,8 @@ export const mockBackend: backendInterface = {
   createQuestionnaire: async () => BigInt(2),
   deleteQuestionnaire: async () => true,
   endSession: async () => true,
+  freezeAdmin: async () => undefined,
+  unfreezeAdmin: async () => undefined,
   getFinalResults: async () => [
     { nickname: "QuizMaster99", rank: BigInt(1), score: BigInt(2850) },
     { nickname: "NovaBrain", rank: BigInt(2), score: BigInt(2710) },
@@ -122,8 +124,11 @@ export const mockBackend: backendInterface = {
   joinSession: async () => true,
   joinSessionAsGuest: async () => true,
   launchSession: async () => BigInt(1),
+  listAllAdmins: async () => [
+    { principal: MOCK_PRINCIPAL, name: "Admin", addedAt: BigInt(Date.now() * 1_000_000), isFrozen: false },
+  ],
   listAdmins: async () => [
-    { principal: MOCK_PRINCIPAL, name: "Admin", addedAt: BigInt(Date.now() * 1_000_000) },
+    { principal: MOCK_PRINCIPAL, name: "Admin", addedAt: BigInt(Date.now() * 1_000_000), isFrozen: false },
   ],
   listQuestionnaires: async () => [SAMPLE_QUESTIONNAIRE],
   listQuestionnairesMetadata: async () => [{
@@ -170,4 +175,5 @@ export const mockBackend: backendInterface = {
   deleteQuestionImage: async () => ({ __kind__: "ok" as const, ok: null }),
   listAllAccessibleImages: async () => [],
   listQuestionnaireImages: async () => ({ __kind__: "ok" as const, ok: [] }),
+  linkImageToQuestion: async () => ({ __kind__: "ok" as const, ok: null }),
 };

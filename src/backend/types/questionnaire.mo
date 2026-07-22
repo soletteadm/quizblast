@@ -26,6 +26,8 @@ module {
     imageStorageKey : ?Text;
     // File size in bytes for uploaded images (null if unknown or AI-generated).
     imageSizeBytes : ?Nat;
+    // MIME type of uploaded image (e.g. "image/jpeg"). null if not set.
+    imageMimeType : ?Text;
   };
 
   // Image metadata returned by listQuestionnaireImages / listAllAccessibleImages
@@ -44,6 +46,24 @@ module {
     questionnaireTitle : Text;
     creatorNickname : Text;
     images : [ImageMeta];
+  };
+
+  // Flat image record with metadata returned by listAllAccessibleImagesMetadata.
+  // previewBytes is always empty (images stored externally in object-storage;
+  // full blob cannot be fetched in a query — use getImageById for full data).
+  public type ImageMetaWithPreview = {
+    imageId : Nat;            // questionIndex used as local ID within questionnaire
+    questionnaireId : Nat;
+    questionnaireTitle : Text;
+    creatorNickname : Text;
+    questionIndex : Nat;
+    questionText : Text;
+    storageKey : ?Text;
+    imageUrl : ?Text;
+    sizeBytes : ?Nat;
+    mimeType : ?Text;         // reserved; not currently stored per-image
+    previewBytes : Blob;      // first 256 bytes — empty for externally stored images
+    createdAt : Int;          // questionnaire createdAt (ns), used for recency sorting
   };
 
   public type Questionnaire = {

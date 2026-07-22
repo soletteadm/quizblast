@@ -9,6 +9,19 @@ type http_header =
    name: text;
    value: text;
  };
+type _ImmutableObjectStorageRefillResult = 
+ record {
+   success: opt bool;
+   topped_up_amount: opt nat;
+ };
+type _ImmutableObjectStorageRefillInformation = record {
+                                                  proposed_top_up_amount:
+                                                   opt nat;};
+type _ImmutableObjectStorageCreateCertificateResult = 
+ record {
+   blob_hash: text;
+   method: text;
+ };
 type UserRole = 
  variant {
    admin;
@@ -96,13 +109,6 @@ type QuestionnaireMetadata =
    shares: vec QuestionnaireShare;
    title: text;
  };
-type QuestionnaireImageGroup = 
- record {
-   creatorNickname: text;
-   images: vec ImageMeta;
-   questionnaireId: nat;
-   questionnaireTitle: text;
- };
 type Questionnaire = 
  record {
    adminShare: AdminShareType;
@@ -126,6 +132,7 @@ type Question =
    choices: vec AnswerChoice;
    correctChoiceIds: vec nat;
    id: nat;
+   imageMimeType: opt text;
    imageSizeBytes: opt nat;
    imageStorageKey: opt text;
    imageUrl: opt text;
@@ -138,6 +145,21 @@ type LeaderboardEntry =
    nickname: text;
    rank: nat;
    score: nat;
+ };
+type ImageMetaWithPreview = 
+ record {
+   createdAt: int;
+   creatorNickname: text;
+   imageId: nat;
+   imageUrl: opt text;
+   mimeType: opt text;
+   previewBytes: blob;
+   questionIndex: nat;
+   questionText: text;
+   questionnaireId: nat;
+   questionnaireTitle: text;
+   sizeBytes: opt nat;
+   storageKey: opt text;
  };
 type ImageMeta = 
  record {
@@ -204,10 +226,20 @@ type AdminShareType =
 type Admin = 
  record {
    addedAt: Timestamp;
+   isFrozen: bool;
    name: text;
    "principal": principal;
  };
 service : {
+  _immutableObjectStorageBlobsAreLive: (hashes: vec blob) -> (vec bool) query;
+  _immutableObjectStorageBlobsToDelete: () -> (vec blob) query;
+  _immutableObjectStorageConfirmBlobDeletion: (blobs: vec blob) -> ();
+  _immutableObjectStorageCreateCertificate: (blobHash: text) ->
+   (_ImmutableObjectStorageCreateCertificateResult);
+  _immutableObjectStorageRefillCashier: (refillInformation:
+   opt _ImmutableObjectStorageRefillInformation) ->
+   (_ImmutableObjectStorageRefillResult);
+  _immutableObjectStorageUpdateGatewayPrincipals: () -> ();
   addAdmin: ("principal": principal, name: text) -> ();
   addUser: ("principal": principal, nickname: text, email: opt text) -> ();
   advanceQuestion: (sessionId: nat) -> (bool);
@@ -231,6 +263,7 @@ service : {
                                         ok;
                                       });
   endSession: (sessionId: nat) -> (bool);
+  freezeAdmin: (target: principal) -> ();
   getAiProviderStatus: () -> (AiProviderStatus) query;
   getFinalResults: (sessionId: nat) -> (vec LeaderboardEntry) query;
   getLeaderboard: (sessionId: nat) -> (vec LeaderboardEntry) query;
@@ -267,8 +300,14 @@ service : {
   joinSessionAsGuest: (sessionId: nat, guestId: text, nickname: text) ->
    (bool);
   launchSession: (questionnaireId: nat) -> (nat);
+  linkImageToQuestion: (questionnaireId: nat, questionIndex: nat, storageKey:
+   text, sizeBytes: nat, mimeType: opt text) -> (variant {
+                                                   err: text;
+                                                   ok;
+                                                 });
   listAdmins: () -> (vec Admin) query;
-  listAllAccessibleImages: () -> (vec QuestionnaireImageGroup) query;
+  listAllAccessibleImages: () -> (vec ImageMetaWithPreview) query;
+  listAllAdmins: () -> (vec Admin) query;
   listQuestionnaireImages: (questionnaireId: nat) ->
    (variant {
       err: text;
@@ -323,6 +362,7 @@ service : {
   submitAnswerAsGuest: (sessionId: nat, guestId: text, questionId: nat,
    choiceIds: vec nat, answeredAtMs: int) -> (bool);
   transform: (input: TransformationInput) -> (TransformationOutput) query;
+  unfreezeAdmin: (target: principal) -> ();
   updateQuestionnaire: (id: nat, title: text, description: text, questions:
    vec Question, presetSize: QuestionnaireSize) -> (bool);
   upsertMyProfile: (nickname: text, email: opt text) -> ();

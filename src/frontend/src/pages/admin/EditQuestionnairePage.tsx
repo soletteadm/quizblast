@@ -1,6 +1,7 @@
 import { createActor } from "@/backend";
 import { AnswerType, QuestionnaireSize } from "@/backend";
 import { QuestionImageUpload } from "@/components/shared/QuestionImageUpload";
+import { isValidImageUrl, useObjectStorage } from "@/hooks/useObjectStorage";
 import { cn } from "@/lib/utils";
 import type { AnimationType, PointMultiplier } from "@/types";
 import type { AiImageRequest, Question, Questionnaire } from "@/types";
@@ -63,6 +64,7 @@ function toEditable(q: Question): EditableQuestion {
     correctChoiceIds: q.correctChoiceIds,
     answerType: q.answerType,
     imageUrl: q.imageUrl,
+    imageStorageKey: q.imageStorageKey,
     timeLimitSeconds: Number(q.timeLimitSeconds),
     animationType: (q.animationType as AnimationType | undefined) ?? null,
     pointMultiplier:
@@ -85,9 +87,15 @@ interface QuestionImageSectionProps {
   questionText: string;
   questionnaireTitle: string;
   imageUrl: string | undefined;
+  imageStorageKey?: string;
   index: number;
-  onImageUrl: (url: string | undefined) => void;
-  onImageSize?: (size: number) => void;
+  questionnaireId: string;
+  /** Single batched callback so that clearing all image fields is one atomic state update. */
+  onImageChange: (patch: {
+    imageUrl?: string;
+    imageStorageKey?: string;
+    imageSizeBytes?: number;
+  }) => void;
   viewOnly?: boolean;
 }
 
@@ -95,36 +103,73 @@ function QuestionImageSection({
   questionText,
   questionnaireTitle,
   imageUrl,
+  imageStorageKey,
   index,
-  onImageUrl,
-  onImageSize,
+  questionnaireId,
+  onImageChange,
   viewOnly = false,
 }: QuestionImageSectionProps) {
   const { actor } = useActor(createActor);
+  const { uploadFile } = useObjectStorage();
   const [isGenerating, setIsGenerating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
   const handleUpload = async (file: File) => {
     setIsUploading(true);
+    // Show a local blob preview immediately so the user sees the image right away.
+    const localBlobUrl = URL.createObjectURL(file);
+    onImageChange({ imageUrl: localBlobUrl, imageSizeBytes: file.size });
     try {
-      // TODO: replace with object-storage upload when available
-      // 100KB gate is enforced by QuestionImageUpload before this is called
-      const reader = new FileReader();
-      await new Promise<void>((resolve, reject) => {
-        reader.onload = (ev) => {
-          const result = ev.target?.result;
-          if (typeof result === "string") {
-            onImageUrl(result);
-            onImageSize?.(file.size);
-            resolve();
-          } else {
-            reject(new Error("Failed to read file"));
-          }
-        };
-        reader.onerror = () => reject(new Error("File read error"));
-        reader.readAsDataURL(file);
+      const hashUint8Array = await uploadFile(file);
+      const storageKey = JSON.stringify(Array.from(hashUint8Array));
+
+      // Persist the storage key immediately so the question carries it on save.
+      // Keep localBlobUrl as the visible image — QuestionImageUpload will
+      // resolve the permanent storage URL via its own retry loop once
+      // isUploading becomes false (below).
+      onImageChange({
+        imageUrl: localBlobUrl,
+        imageStorageKey: storageKey,
+        imageSizeBytes: file.size,
       });
+
+      // Link the uploaded image to this question in the backend (fire-and-forget).
+      if (actor) {
+        (
+          actor as unknown as {
+            linkImageToQuestion: (
+              questionnaireId: bigint,
+              questionIndex: bigint,
+              storageKey: string,
+              sizeBytes: bigint,
+              mimeType: string,
+            ) => Promise<{ __kind__: string; err?: string }>;
+          }
+        )
+          .linkImageToQuestion(
+            BigInt(questionnaireId),
+            BigInt(index),
+            storageKey,
+            BigInt(file.size),
+            file.type,
+          )
+          .catch(() => {
+            // Silently ignore — image is saved; key persisted on questionnaire save.
+          });
+      }
+    } catch (err) {
+      // Actual upload failure — clear the optimistic local preview.
+      URL.revokeObjectURL(localBlobUrl);
+      onImageChange({
+        imageUrl: undefined,
+        imageStorageKey: undefined,
+        imageSizeBytes: undefined,
+      });
+      const msg = err instanceof Error ? err.message : "Image upload failed";
+      toast.error(msg);
     } finally {
+      // Clear the uploading flag — QuestionImageUpload's useEffect will now
+      // run its own cancellable retry loop to resolve the permanent URL.
       setIsUploading(false);
     }
   };
@@ -145,7 +190,7 @@ function QuestionImageSection({
         context: questionnaireTitle.trim() || "quiz",
       };
       const res = await actor.aiGenerateImage(req);
-      onImageUrl(res.imageUrl);
+      onImageChange({ imageUrl: res.imageUrl });
       toast.success("Image generated!");
     } catch {
       toast.error("Image generation failed");
@@ -161,14 +206,21 @@ function QuestionImageSection({
     >
       <QuestionImageUpload
         imageUrl={imageUrl}
+        imageStorageKey={imageStorageKey}
         onUpload={handleUpload}
-        onRemove={() => onImageUrl(undefined)}
+        onRemove={() => {
+          onImageChange({
+            imageUrl: undefined,
+            imageStorageKey: undefined,
+            imageSizeBytes: undefined,
+          });
+        }}
         disabled={viewOnly}
         isUploading={isUploading}
         index={index}
         ocidPrefix="edit_questionnaire"
       />
-      {!viewOnly && !imageUrl && (
+      {!viewOnly && !imageUrl && !imageStorageKey && (
         <button
           type="button"
           onClick={handleAiGenerate}
@@ -198,6 +250,7 @@ function QuestionImageSection({
 interface QuestionEditorProps {
   question: EditableQuestion;
   index: number;
+  questionnaireId: string;
   questionnaireTitle: string;
   onChange: (q: EditableQuestion) => void;
   onDelete: () => void;
@@ -211,6 +264,7 @@ interface QuestionEditorProps {
 function QuestionEditor({
   question,
   index,
+  questionnaireId,
   questionnaireTitle,
   onChange,
   onDelete,
@@ -327,10 +381,24 @@ function QuestionEditor({
           questionText={question.text}
           questionnaireTitle={questionnaireTitle}
           imageUrl={question.imageUrl}
+          imageStorageKey={question.imageStorageKey}
           index={index}
-          onImageUrl={(url) => onChange({ ...question, imageUrl: url })}
-          onImageSize={(size) =>
-            onChange({ ...question, imageSizeBytes: BigInt(size) })
+          questionnaireId={questionnaireId}
+          onImageChange={(patch) =>
+            onChange({
+              ...question,
+              ...("imageUrl" in patch ? { imageUrl: patch.imageUrl } : {}),
+              ...("imageStorageKey" in patch
+                ? { imageStorageKey: patch.imageStorageKey }
+                : {}),
+              ...("imageSizeBytes" in patch &&
+              patch.imageSizeBytes !== undefined
+                ? { imageSizeBytes: BigInt(patch.imageSizeBytes) }
+                : patch.imageSizeBytes === undefined &&
+                    "imageSizeBytes" in patch
+                  ? { imageSizeBytes: undefined }
+                  : {}),
+            })
           }
           viewOnly={viewOnly}
         />
@@ -856,6 +924,7 @@ export function EditQuestionnairePage() {
                 key={q.id.toString()}
                 question={q}
                 index={idx}
+                questionnaireId={id}
                 questionnaireTitle={title}
                 onChange={(updated) =>
                   isViewOnly ? undefined : updateQuestion(idx, updated)

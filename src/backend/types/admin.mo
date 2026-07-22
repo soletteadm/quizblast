@@ -5,5 +5,6 @@ module {
     principal : Principal;
     name : Text;
     addedAt : CommonTypes.Timestamp;
+    isFrozen : Bool;
   };
 };

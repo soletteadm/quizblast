@@ -12,6 +12,11 @@ import UserApi "mixins/user-api";
 import QuestionnaireApi "mixins/questionnaire-api";
 import SessionApi "mixins/session-api";
 import AiConfigApi "mixins/ai-config-api";
+import MixinObjectStorage "mo:caffeineai-object-storage/Mixin";
+
+
+
+
 
 
 
@@ -48,4 +53,5 @@ actor {
   include QuestionnaireApi(questionnaires, nextQuestionnaireIdCell, admins, openAiApiKeyCell, users);
   include SessionApi(sessions, nextSessionIdCell, questionnaires, scores, admins);
   include AiConfigApi(admins, aiProviderConfigs, activeAiProviderCell, openAiApiKeyCell);
+  include MixinObjectStorage();
 };

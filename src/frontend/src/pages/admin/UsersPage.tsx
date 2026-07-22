@@ -1,10 +1,19 @@
 import { createActor } from "@/backend";
+import { useRole } from "@/hooks/useRole";
 import { cn } from "@/lib/utils";
 import type { Admin, User } from "@/types";
 import { useActor } from "@caffeineai/core-infrastructure";
 import { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Shield, ShieldOff, UserPlus, Users, X } from "lucide-react";
+import {
+  Search,
+  Shield,
+  ShieldOff,
+  Snowflake,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -16,6 +25,8 @@ function truncatePrincipal(p: { toText: () => string }): string {
 export function UsersPage() {
   const { actor, isFetching } = useActor(createActor);
   const queryClient = useQueryClient();
+  const { role } = useRole();
+  const isRoot = role === "admin";
 
   // User search
   const [searchTerm, setSearchTerm] = useState("");
@@ -36,9 +47,14 @@ export function UsersPage() {
     queryKey: ["admins"],
     queryFn: async () => {
       if (!actor) return [];
-      return actor.listAdmins();
+      return actor.listAllAdmins();
     },
     enabled: !!actor && !isFetching,
+  });
+
+  const sortedAdmins = [...admins].sort((a, b) => {
+    if (a.isFrozen === b.isFrozen) return 0;
+    return a.isFrozen ? 1 : -1;
   });
 
   const searchMutation = useMutation({
@@ -86,6 +102,44 @@ export function UsersPage() {
     },
     onError: () => toast.error("Failed to add admin — check the principal ID"),
   });
+
+  const freezeAdminMutation = useMutation({
+    mutationFn: async (principal: Principal) => {
+      if (!actor) throw new Error("No actor");
+      await actor.freezeAdmin(principal);
+    },
+    onSuccess: () => {
+      toast.success("Admin frozen");
+      queryClient.invalidateQueries({ queryKey: ["admins"] });
+    },
+    onError: () => toast.error("Failed to freeze admin"),
+  });
+
+  const unfreezeAdminMutation = useMutation({
+    mutationFn: async (principal: Principal) => {
+      if (!actor) throw new Error("No actor");
+      await actor.unfreezeAdmin(principal);
+    },
+    onSuccess: () => {
+      toast.success("Admin unfrozen");
+      queryClient.invalidateQueries({ queryKey: ["admins"] });
+    },
+    onError: () => toast.error("Failed to unfreeze admin"),
+  });
+
+  const handleFreezeToggle = (admin: Admin) => {
+    if (!admin.isFrozen) {
+      if (
+        window.confirm(
+          "Freeze this admin? They will lose admin access until unfrozen.",
+        )
+      ) {
+        freezeAdminMutation.mutate(admin.principal as Principal);
+      }
+    } else {
+      unfreezeAdminMutation.mutate(admin.principal as Principal);
+    }
+  };
 
   const removeAdminMutation = useMutation({
     mutationFn: async (principal: Principal) => {
@@ -291,10 +345,15 @@ export function UsersPage() {
           </p>
         ) : (
           <div className="space-y-2" data-ocid="users.admins_list">
-            {admins.map((admin, idx) => (
+            {sortedAdmins.map((admin, idx) => (
               <div
                 key={admin.principal.toText()}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl bg-primary/5 border border-primary/20"
+                className={cn(
+                  "flex items-center gap-3 px-4 py-3 rounded-xl border",
+                  admin.isFrozen
+                    ? "bg-muted/50 border-muted-foreground/20"
+                    : "bg-primary/5 border-primary/20",
+                )}
                 data-ocid={`users.admin_item.${idx + 1}`}
               >
                 <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center text-primary text-sm font-bold shrink-0">
@@ -305,14 +364,47 @@ export function UsersPage() {
                     <p className="font-medium text-foreground text-sm">
                       {admin.name}
                     </p>
-                    <span className="text-xs border border-primary/40 text-primary px-1.5 py-0.5 rounded-full">
-                      Admin
-                    </span>
+                    {admin.isFrozen ? (
+                      <span className="text-xs border border-muted-foreground/40 text-muted-foreground px-1.5 py-0.5 rounded-full">
+                        Frozen
+                      </span>
+                    ) : (
+                      <span className="text-xs border border-primary/40 text-primary px-1.5 py-0.5 rounded-full">
+                        Admin
+                      </span>
+                    )}
                   </div>
                   <p className="text-muted-foreground text-xs font-mono truncate">
                     {truncatePrincipal(admin.principal)}
                   </p>
                 </div>
+                {isRoot && (
+                  <button
+                    type="button"
+                    onClick={() => handleFreezeToggle(admin)}
+                    disabled={
+                      freezeAdminMutation.isPending ||
+                      unfreezeAdminMutation.isPending
+                    }
+                    className={cn(
+                      "p-2 rounded-lg transition-smooth disabled:opacity-50",
+                      admin.isFrozen
+                        ? "text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        : "text-muted-foreground hover:text-blue-500 hover:bg-blue-500/10",
+                    )}
+                    aria-label={
+                      admin.isFrozen ? "Unfreeze admin" : "Freeze admin"
+                    }
+                    data-ocid={`users.freeze_admin_button.${idx + 1}`}
+                  >
+                    {freezeAdminMutation.isPending ||
+                    unfreezeAdminMutation.isPending ? (
+                      <div className="w-3.5 h-3.5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                    ) : (
+                      <Snowflake size={15} />
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() =>

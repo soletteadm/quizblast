@@ -1,23 +1,27 @@
 // Version: 1.0.0
 type AdminShareType__329527846 = {#none; #viewEdit; #viewOnly};
 type Admin__502605672 =
-  {addedAt : Timestamp__301639476; name : Text; principal : Principal};
+  {
+    addedAt : Timestamp__301639476;
+    isFrozen : Bool;
+    name : Text;
+    principal : Principal
+  };
 type AiProviderConfig__1038005257 =
   {apiKey : Text; provider : AiProvider__740742953};
 type AiProvider__740742953 = {#anthropic; #googleGemini; #openai};
 type AnswerChoice__816346746 = {id : Nat; text : Text};
 type AnswerType__384260324 = {#multi; #single};
-type Data__791452850<K, V> =
-  {var count : Nat__490723111; kvs : [var ?(K, V)]};
-type Int__270357528 = Int__616954475;
+type Data__552063367<K, V> = {var count : Nat__93962160; kvs : [var ?(K, V)]};
 type Int__616954475 = Int;
-type Internal__8484328<K, V> =
-  {children : [var ?Node__46230540<K, V>]; data : Data__791452850<K, V>};
-type Leaf__809889148<K, V> = {data : Data__791452850<K, V>};
-type Nat__490723111 = Nat__920180692;
+type Int__849411254 = Int__616954475;
+type Internal__455405067<K, V> =
+  {children : [var ?Node__279997185<K, V>]; data : Data__552063367<K, V>};
+type Leaf__114713147<K, V> = {data : Data__552063367<K, V>};
 type Nat__920180692 = Nat;
-type Node__46230540<K, V> =
-  {#internal : Internal__8484328<K, V>; #leaf : Leaf__809889148<K, V>};
+type Nat__93962160 = Nat__920180692;
+type Node__279997185<K, V> =
+  {#internal : Internal__455405067<K, V>; #leaf : Leaf__114713147<K, V>};
 type PlayerAnswer__671860625 =
   {answeredAtMs : Int; choiceIds : [Nat]; questionId : Nat};
 type PlayerIdentity__230355979 = {#guest : Text; #registered : Principal};
@@ -29,6 +33,7 @@ type Question__1034149941 =
     choices : [AnswerChoice__816346746];
     correctChoiceIds : [Nat];
     id : Nat;
+    imageMimeType : ?Text;
     imageSizeBytes : ?Nat;
     imageStorageKey : ?Text;
     imageUrl : ?Text;
@@ -87,67 +92,67 @@ type Session__897207193 =
     status : SessionStatus__459895397
   };
 type SharePermission__152722280 = {#viewEdit; #viewOnly};
-type Time__796480547 = Int__270357528;
-type Time__900049286 = Time__796480547;
-type Timestamp__301639476 = Time__900049286;
+type Time__72294698 = Int__849411254;
+type Time__837879871 = Time__72294698;
+type Timestamp__301639476 = Time__837879871;
 type User__933515552 =
   {email : ?Text; nickname : Text; principal : Principal};
 actor {
   stable activeAiProviderCell :
     {
-      var blockIndex : Nat__490723111;
+      var blockIndex : Nat__93962160;
       var blocks : [var [var ?Text]];
-      var elementIndex : Nat__490723111
+      var elementIndex : Nat__93962160
     };
   stable admins :
     {
-      var blockIndex : Nat__490723111;
+      var blockIndex : Nat__93962160;
       var blocks : [var [var ?Admin__502605672]];
-      var elementIndex : Nat__490723111
+      var elementIndex : Nat__93962160
     };
   stable aiProviderConfigs :
     {
-      var root : Node__46230540<Text, AiProviderConfig__1038005257>;
-      var size : Nat__490723111
+      var root : Node__279997185<Text, AiProviderConfig__1038005257>;
+      var size : Nat__93962160
     };
   stable nextQuestionnaireIdCell :
     {
-      var blockIndex : Nat__490723111;
+      var blockIndex : Nat__93962160;
       var blocks : [var [var ?Nat]];
-      var elementIndex : Nat__490723111
+      var elementIndex : Nat__93962160
     };
   stable nextSessionIdCell :
     {
-      var blockIndex : Nat__490723111;
+      var blockIndex : Nat__93962160;
       var blocks : [var [var ?Nat]];
-      var elementIndex : Nat__490723111
+      var elementIndex : Nat__93962160
     };
   stable openAiApiKeyCell :
     {
-      var blockIndex : Nat__490723111;
+      var blockIndex : Nat__93962160;
       var blocks : [var [var ?Text]];
-      var elementIndex : Nat__490723111
+      var elementIndex : Nat__93962160
     };
   stable questionnaires :
     {
-      var root : Node__46230540<Nat, Questionnaire__1064902445>;
-      var size : Nat__490723111
+      var root : Node__279997185<Nat, Questionnaire__1064902445>;
+      var size : Nat__93962160
     };
   stable scores :
     {
-      var blockIndex : Nat__490723111;
+      var blockIndex : Nat__93962160;
       var blocks : [var [var ?ScoreEntry__840609919]];
-      var elementIndex : Nat__490723111
+      var elementIndex : Nat__93962160
     };
   stable sessions :
     {
-      var root : Node__46230540<Nat, Session__897207193>;
-      var size : Nat__490723111
+      var root : Node__279997185<Nat, Session__897207193>;
+      var size : Nat__93962160
     };
   stable users :
     {
-      var blockIndex : Nat__490723111;
+      var blockIndex : Nat__93962160;
       var blocks : [var [var ?User__933515552]];
-      var elementIndex : Nat__490723111
+      var elementIndex : Nat__93962160
     }
 };

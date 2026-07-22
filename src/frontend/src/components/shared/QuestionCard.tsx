@@ -1,7 +1,8 @@
+import { useObjectStorage } from "@/hooks/useObjectStorage";
 import { cn } from "@/lib/utils";
 import { type AnimationType, AnswerType, type PointMultiplier } from "@/types";
 import type { AnswerChoice, Question } from "@/types";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const ANSWER_COLORS = [
   "bg-[oklch(0.50_0.22_305)] hover:bg-[oklch(0.55_0.22_305)] active:scale-[0.98]",
@@ -119,6 +120,29 @@ export function QuestionCard({
     questionIdRef.current = question.id;
   }
 
+  const { getImageUrl } = useObjectStorage();
+  const [resolvedImageUrl, setResolvedImageUrl] = useState<string | undefined>(
+    undefined,
+  );
+
+  // Resolve imageStorageKey → fresh blob URL whenever question or its storage key changes
+  useEffect(() => {
+    if (!question.imageStorageKey) {
+      setResolvedImageUrl(undefined);
+      return;
+    }
+    let cancelled = false;
+    getImageUrl(question.imageStorageKey).then((url) => {
+      if (!cancelled) setResolvedImageUrl(url ?? undefined);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [question.imageStorageKey, getImageUrl]);
+
+  // Use resolved storage URL first, fall back to plain imageUrl
+  const displayImageUrl = resolvedImageUrl ?? question.imageUrl;
+
   const handleSelect = (choiceId: bigint) => {
     if (submitted) return;
     onSelect(choiceId);
@@ -175,7 +199,7 @@ export function QuestionCard({
     }
   };
 
-  const hasImage = Boolean(question.imageUrl);
+  const hasImage = Boolean(displayImageUrl);
   const isRollAnim =
     animationType === "rollTopBottom" ||
     animationType === "rollBottomTop" ||
@@ -239,7 +263,7 @@ export function QuestionCard({
           {/* Fade animation */}
           {animationType === "fade" ? (
             <img
-              src={question.imageUrl}
+              src={displayImageUrl}
               alt="Question visual"
               style={{ opacity: progress }}
               className="max-w-full object-contain max-h-64 md:max-h-80 lg:max-h-96 transition-none"
@@ -247,7 +271,7 @@ export function QuestionCard({
             />
           ) : (
             <img
-              src={question.imageUrl}
+              src={displayImageUrl}
               alt="Question visual"
               className="max-w-full object-contain max-h-64 md:max-h-80 lg:max-h-96"
               data-ocid="question.image"

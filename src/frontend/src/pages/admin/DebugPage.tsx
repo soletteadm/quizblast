@@ -1,6 +1,6 @@
 import { createActor } from "@/backend";
 import { useActor } from "@caffeineai/core-infrastructure";
-import { Bug, Play, Trash2 } from "lucide-react";
+import { Bug, Database, Image, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 type ModuleKey =
@@ -89,6 +89,62 @@ export function DebugPage() {
   const handleClear = () => {
     setResult({ status: "idle" });
     setArg("");
+  };
+
+  const [imageIdArg, setImageIdArg] = useState("");
+  const [imageIdResult, setImageIdResult] = useState<ResultState>({
+    status: "idle",
+  });
+  const isImageIdRunning = imageIdResult.status === "loading";
+
+  const handleListImageIds = async () => {
+    if (!actor) return;
+    setImageIdResult({ status: "loading" });
+    try {
+      // listAllAccessibleImages now returns ImageMetaWithPreview[] — flat list,
+      // max 100 items, metadata only (no full blob data).
+      const actorAny = actor as unknown as {
+        listAllAccessibleImages: () => Promise<unknown>;
+      };
+      const data = await actorAny.listAllAccessibleImages();
+      console.log("[DEBUG] listAllAccessibleImages result:", data);
+      setImageIdResult({ status: "success", data });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[DEBUG] listAllAccessibleImages error:", err);
+      setImageIdResult({ status: "error", message: msg });
+    }
+  };
+
+  const handleGetImageById = async () => {
+    if (!actor) return;
+    const imageId = Number(imageIdArg.trim());
+    if (Number.isNaN(imageId) || imageId < 0) {
+      setImageIdResult({
+        status: "error",
+        message: "Invalid image ID — enter a non-negative number",
+      });
+      return;
+    }
+    setImageIdResult({ status: "loading" });
+    try {
+      // getImageById(imageId: Nat) returns full image metadata + data for a single image.
+      const actorAny = actor as unknown as {
+        getImageById?: (id: bigint) => Promise<unknown>;
+      };
+      if (typeof actorAny.getImageById !== "function") {
+        throw new Error(
+          "getImageById is not yet available on this actor version. Run pnpm bindgen to update.",
+        );
+      }
+      const res = await actorAny.getImageById(BigInt(imageId));
+      console.log(`[DEBUG] getImageById(${imageId}) result:`, res);
+      setImageIdResult({ status: "success", data: res });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[DEBUG] getImageById(${imageIdArg}) error:`, err);
+      setImageIdResult({ status: "error", message: msg });
+    }
   };
 
   const isRunning = result.status === "loading" || isFetching;
@@ -214,6 +270,81 @@ export function DebugPage() {
             Clear
           </button>
         </div>
+      </div>
+
+      {/* Image Debug Panel */}
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+        <h2 className="text-sm font-display font-semibold text-foreground uppercase tracking-wide">
+          Image Debug
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleListImageIds}
+            disabled={isImageIdRunning || !actor}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary text-secondary-foreground font-medium text-sm hover:opacity-90 disabled:opacity-50 transition-smooth"
+            data-ocid="debug.list_image_ids_button"
+          >
+            {isImageIdRunning ? (
+              <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+            ) : (
+              <Database size={14} />
+            )}
+            List Image IDs
+          </button>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              value={imageIdArg}
+              onChange={(e) => setImageIdArg(e.target.value)}
+              placeholder="Image ID (Nat)"
+              className="w-36 px-3 py-2.5 rounded-xl bg-background border border-border text-foreground placeholder:text-muted-foreground text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary transition-colors"
+              data-ocid="debug.image_id_input"
+            />
+            <button
+              type="button"
+              onClick={handleGetImageById}
+              disabled={isImageIdRunning || !actor || !imageIdArg.trim()}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary text-secondary-foreground font-medium text-sm hover:opacity-90 disabled:opacity-50 transition-smooth"
+              data-ocid="debug.get_image_by_id_button"
+            >
+              {isImageIdRunning ? (
+                <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+              ) : (
+                <Image size={14} />
+              )}
+              Get Image by ID
+            </button>
+          </div>
+        </div>
+
+        {imageIdResult.status !== "idle" && (
+          <div className="space-y-2">
+            {imageIdResult.status === "success" && (
+              <pre className="bg-background border border-border rounded-xl p-4 text-xs font-mono text-foreground overflow-x-auto whitespace-pre-wrap break-all max-h-80 overflow-y-auto">
+                {JSON.stringify(
+                  imageIdResult.data,
+                  (_key, value) =>
+                    typeof value === "bigint" ? value.toString() : value,
+                  2,
+                )}
+              </pre>
+            )}
+            {imageIdResult.status === "error" && (
+              <div className="bg-destructive/10 border border-destructive/30 rounded-xl p-4">
+                <p className="text-sm text-destructive font-mono break-all">
+                  {imageIdResult.message}
+                </p>
+              </div>
+            )}
+            {imageIdResult.status === "loading" && (
+              <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+                <div className="w-5 h-5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                Fetching…
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Result panel */}
